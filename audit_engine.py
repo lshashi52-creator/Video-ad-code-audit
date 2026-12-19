@@ -421,13 +421,14 @@ def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=N
     if progress_cb:
         progress_cb(50, f"Sampling frames across {int(duration_sec)//60:02d}:{int(duration_sec)%60:02d} ({video_name})...")
 
-    sample_timestamps = [1, 3, 15, 30]
-    step = 20 if duration_sec <= 450 else 30
-    for t in range(45, max(46, int(duration_sec) - 16), step):
+    sample_timestamps = [1, 3, 25]
+    step = 45 if duration_sec <= 450 else 60
+    for t in range(60, max(61, int(duration_sec) - 16), step):
         sample_timestamps.append(t)
-    # Sample final 14 seconds every 2 seconds for accurate disclaimer timing
-    for t in range(max(0, int(duration_sec) - 14), int(duration_sec), 2):
-        sample_timestamps.append(t)
+    # Sample final 12 seconds for accurate disclaimer timing
+    for t in [int(duration_sec) - 12, int(duration_sec) - 9, int(duration_sec) - 6, int(duration_sec) - 3]:
+        if t > 0:
+            sample_timestamps.append(t)
     sample_timestamps = sorted(list(set(t for t in sample_timestamps if 0 <= t < int(duration_sec))))
 
     extracted_frames = {}
