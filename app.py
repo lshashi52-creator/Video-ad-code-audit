@@ -264,20 +264,54 @@ with tab_summary:
         st.markdown(f"**Audit Date:** {data.get('audit_date', 'December 2026')}")
 
     st.markdown("---")
-    st.subheader(f"Summary of Action Items ({len(findings)} Flagged)")
+    st.subheader("Executive Compliance Matrix")
+    nse_list = [f for f in findings if "NSE" in f.get("id", "") or "ENIT" in f.get("id", "")]
+    zo_list = [f for f in findings if "ZO" in f.get("id", "")]
+    pacing_fail = any("PACING" in f.get("id", "") for f in findings)
+    logo_fail = any("LOGO" in f.get("id", "") for f in findings)
+
+    matrix_md = f"""
+| Audit Area | Compliance Status | Key Action Required |
+| :--- | :--- | :--- |
+| **NSE Regulatory Code & ENIT Precedents (Circular 55482)** | **{'FAIL (Revisions Required)' if nse_list else 'PASS'}** | {'; '.join(f.get('title', f.get('rule', '')) for f in nse_list) if nse_list else 'All statutory rules met.'} |
+| **Zerodha Visual & Storyboarding Standards (13-Point Guide)** | **{'FAIL (Revisions Required)' if zo_list else 'PASS'}** | {'; '.join(f.get('title', f.get('rule', '')) for f in zo_list) if zo_list else 'All visual standards met.'} |
+| **Pacing & Visual Engagement** | **{'FAIL (Revisions Required)' if pacing_fail else 'PASS'}** | {'Add B-roll or summary cards during the 55s static talking-head segment (05:15 - 06:10).' if pacing_fail else 'Visual transitions and diagrams are clear, well-structured, and easy to follow.'} |
+| **Logo & Brand Palette** | **{'FAIL (Revisions Required)' if logo_fail else 'PASS'}** | {'Remove duplicate top-left Zerodha logo on tablet walkthrough slides (03:00 - 04:15).' if logo_fail else 'Adaptive logo logic (White on dark, Blue on light) is adhered to correctly.'} |
+"""
+    st.markdown(matrix_md)
+
+    st.markdown("---")
+    st.subheader(f"Detailed Findings Breakdown ({len(findings)} Flagged Items)")
 
     for f in findings:
-        rule_title = f.get("title") or f.get("rule") or "Compliance Issue"
+        sec_num = f.get("section", "")
+        sec_prefix = f"{sec_num} " if sec_num else ""
+        rule_title = f.get("rule") or f.get("title") or "Compliance Issue"
         issue_desc = f.get("issue") or f.get("description") or ""
         action_req = f.get("action_required") or f.get("action") or ""
-        with st.expander(f"[{f['severity'].upper()}] {rule_title} - Timestamp: {f['timestamp']}"):
-            st.markdown(f"**Issue:** {issue_desc}")
-            st.markdown(f"**Action Required:** `{action_req}`")
+        clause_str = f.get("clause") or f.get("category") or ""
+        with st.expander(f"[{f['severity'].upper()}] {sec_prefix}{rule_title} - Timestamp: {f['timestamp']}", expanded=True):
+            st.markdown(f"- **Timestamp:** `{f['timestamp']}`")
+            st.markdown(f"- **Regulatory / Standard Requirement:** {clause_str}")
+            st.markdown(f"- **Observed in Video:** {issue_desc}")
+            st.markdown(f"- **How to Fix:** `{action_req}`")
             img_file = f.get("evidence_image")
             if img_file:
                 img_path = os.path.join(st.session_state.evidence_dir, img_file)
                 if os.path.exists(img_path):
-                    st.image(img_path, caption=f"Evidence for {f['id']} at {f['timestamp']}", use_column_width=True)
+                    st.image(img_path, caption=f"Evidence Frame ({f['id']}) at {f['timestamp']}", use_column_width=True)
+
+    if data.get("highlights"):
+        st.markdown("---")
+        st.subheader("Storyboarding & Visual Polish Highlights (Verified Passes)")
+        for h in data.get("highlights", []):
+            st.markdown(f"- {h}")
+
+    if data.get("checklist"):
+        st.markdown("---")
+        st.subheader("Video Editor Action Checklist")
+        for idx, chk in enumerate(data.get("checklist", []), 1):
+            st.markdown(f"**{idx}.** {chk}")
 
 # =============================================================================
 # TAB 2: INTERACTIVE Q&A ASSISTANT
