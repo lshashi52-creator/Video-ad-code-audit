@@ -1,0 +1,76 @@
+{
+  "video_title": "NRI_online_english_5th_draft_without_music.mp4",
+  "filename": "NRI_online_english_5th_draft_without_music.mp4",
+  "drive_source": "https://drive.google.com/file/d/1lH4sN9TsiSUDGCN5ey4TvWnnujAUj_RV/view",
+  "resolution": "3840x2160 (4K 16:9)",
+  "fps": 25.0,
+  "duration_sec": 576.52,
+  "duration_formatted": "09:36",
+  "total_frames": 14413,
+  "audit_date": "December 2026",
+  "compliance_score": 88,
+  "verdict": "REVISION REQUIRED BEFORE PUBLISHING",
+  "summary": {
+    "nse_regulatory": "FAIL",
+    "zerodha_visual_standards": "FAIL",
+    "pacing_engagement": "PASS",
+    "branding_palette": "PASS"
+  },
+  "findings": [
+    {
+      "id": "FINDING-01",
+      "rule": "NSE Regulatory Code (Circular 55482)",
+      "clause": "Clause 4.2 - Prohibited Additions to Statutory Spoken Warning",
+      "timestamp": "09:10 - 09:36",
+      "time_sec": 550,
+      "severity": "Critical",
+      "issue": "Voiceover states 'Investments in securities market are subject to market risks, read all the related documents carefully before investing. Brokerage will not exceed SEBI prescribed limits.' Appending any extra sentence violates Clause 4.2 of NSE Circular 55482.",
+      "action_required": "Mute or cut audio immediately after 'before investing.' Delete 'Brokerage will not exceed SEBI prescribed limits'.",
+      "evidence_image": "annotated_disclaimer_duration.jpg"
+    },
+    {
+      "id": "FINDING-02",
+      "rule": "NSE Regulatory Code (Circular 55482)",
+      "clause": "Clause 4.1 - On-Screen Disclaimer Minimum Legibility Duration",
+      "timestamp": "09:26 - 09:32",
+      "time_sec": 566,
+      "severity": "Critical",
+      "issue": "Typewriter reveal animation delays full readability until ~2.5 seconds before the card cuts away. Exchange guidelines require the full 17-word disclaimer to be statically legible for at least 5 continuous seconds.",
+      "action_required": "Remove or speed up the typewriter animation so the complete text is visible for at least 5 continuous seconds.",
+      "evidence_image": "annotated_disclaimer_duration.jpg"
+    },
+    {
+      "id": "FINDING-03",
+      "rule": "Zerodha Accessibility & Contrast Standard",
+      "clause": "Contrast Ratio Guidelines (WCAG 4.5:1)",
+      "timestamp": "02:00 - 02:35",
+      "time_sec": 120,
+      "severity": "Major",
+      "issue": "Disclaimer overlay 'The securities are quoted as an example and not as a recommendation' is placed as dark text over dark drop shadow with contrast under 1.5:1 (failing WCAG 4.5:1).",
+      "action_required": "Increase text fill brightness or add a semi-transparent white/grey pill container behind the disclaimer text to achieve minimum 4.5:1 contrast.",
+      "evidence_image": "annotated_disclaimer_contrast.jpg"
+    },
+    {
+      "id": "FINDING-04",
+      "rule": "Zerodha Typography Standard",
+      "clause": "British English Spelling Rule",
+      "timestamp": "05:00",
+      "time_sec": 300,
+      "severity": "Major",
+      "issue": "Graphic card uses American English spellings: 'Document notarization may not be required' and 'Authorized notary'. Zerodha strictly uses British English across all communications.",
+      "action_required": "Change 'notarization' to 'notarisation' and 'Authorized' to 'Authorised'.",
+      "evidence_image": "annotated_american_spelling.jpg"
+    },
+    {
+      "id": "FINDING-05",
+      "rule": "Zerodha Brand Standard",
+      "clause": "Brand & Product Name Capitalisation",
+      "timestamp": "00:30",
+      "time_sec": 30,
+      "severity": "Minor",
+      "issue": "Lower-third presenter badge displays 'at zerodha' with lowercase 'z'. Company name must always be capitalised as 'Zerodha'.",
+      "action_required": "Change 'at zerodha' to 'at Zerodha'.",
+      "evidence_image": "annotated_brand_capitalization.jpg"
+    }
+  ]
+}

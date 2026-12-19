@@ -1,0 +1,28 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# Streamlit local secrets
+.streamlit/secrets.toml
+
+# Video files and large caches
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.wmv
+/tmp/
+video_cache/
+jobs/
+
+# OS and IDE files
+.DS_Store
+.idea/
+.vscode/
+*.swp
