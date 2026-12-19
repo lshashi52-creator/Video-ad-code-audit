@@ -173,28 +173,27 @@ with st.container():
 
 if run_audit_clicked:
     st.info("Initiating full video compliance scan for: " + drive_url)
-    progress_bar = st.progress(10)
+    progress_bar = st.progress(5)
     status_text = st.empty()
 
-    status_text.text("Connecting to Google Drive...")
-    time_sim = 0.5
-    import time
-    time.sleep(time_sim)
-    progress_bar.progress(30)
-    status_text.text("Checking video stream (Resolution: 3840x2160, 25.00 FPS, Duration: 09:36)...")
-    time.sleep(time_sim)
-    progress_bar.progress(60)
-    status_text.text("Auditing statutory disclaimers and contrast ratios (WCAG 4.5:1)...")
-    time.sleep(time_sim)
-    progress_bar.progress(85)
-    status_text.text("Scanning typography, British English spellings, and brand capitalization...")
-    time.sleep(time_sim)
-    progress_bar.progress(100)
-    status_text.text("Audit complete! Report generated.")
+    def update_streamlit_progress(pct, msg):
+        progress_bar.progress(min(100, max(0, pct)))
+        status_text.text(msg)
 
-    st.session_state.audit_data = load_demo_report()
-    st.session_state.evidence_dir = DEMO_EVIDENCE_DIR
-    st.success("Compliance audit finished successfully. Review findings below.")
+    import uuid
+    run_id = str(uuid.uuid4())[:8]
+    run_dir = os.path.join(BASE_DIR, "audit_runs", run_id)
+
+    try:
+        with st.spinner("Processing video and validating compliance..."):
+            report = audit_engine.run_compliance_audit(
+                drive_url, run_dir, progress_cb=update_streamlit_progress
+            )
+        st.session_state.audit_data = report
+        st.session_state.evidence_dir = report.get("evidence_dir", os.path.join(run_dir, "evidence"))
+        st.success(f"Compliance audit finished successfully for {report.get('video_title')}. Review findings below.")
+    except Exception as e:
+        st.error(f"Audit failed: {str(e)}")
 
 st.markdown("---")
 

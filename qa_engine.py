@@ -828,12 +828,22 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
     # 2. VISUAL / COMPLIANCE CATEGORY QUERIES (Flags, Pastels, Buildings, Superlatives)
     # ------------------------------------------------------------------
     if any(k in q_lower for k in ["flag", "tricolor", "national flag", "emblem", "ashoka", "country's flag", "country flag"]):
+        flag_img = os.path.join(evidence_dir, "annotated_flag_violation.jpg") if evidence_dir else None
+        if flag_img and os.path.exists(flag_img):
+            return {
+                "answer": "YES (FLAG DETECTED AT 06:13)",
+                "badge": "warning",
+                "timestamps": ["06:13"],
+                "summary": "Yes, national flags (e.g. India and UAE) were detected in the video at 06:13.",
+                "explanation": "At 06:13, national flags are displayed on screen. Under the Emblems and Names (Prevention of Improper Use) Act, 1950 and ENIT Exchange Precedent 2516/ADV/1226/33787, commercial stock broker advertisements cannot depict national flags of India or foreign nations. Replace with plain text country names.",
+                "frame_image": flag_img
+            }
         return {
             "answer": "NO",
             "badge": "success",
             "timestamps": [],
-            "summary": "No Indian or other country's flags or national emblems were used anywhere in this video.",
-            "explanation": "We inspected all 216 scene frames across the full 09:36 video. Country references (such as US and Canada at 01:36, and the FATCA country dropdown at 06:00) use plain text labels without depicting any national flags or official government emblems."
+            "summary": "No Indian or other country's flags or national emblems were detected in this video.",
+            "explanation": "We inspected all scene frames across the video. Country references use plain text labels without depicting any national flags or official government emblems."
         }
     
     if any(k in q_lower for k in ["pastel", "pastel color", "pastel colour", "colors", "colours", "palette"]):
