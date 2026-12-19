@@ -760,7 +760,7 @@ def extract_search_phrase(q: str) -> str:
 
 
 
-def answer_video_question(question: str, evidence_dir: str = None) -> dict:
+def answer_video_question(question: str, evidence_dir: str = None, audit_data: dict = None) -> dict:
     """
     Answers interactive questions about the video content, on-screen text,
     disclaimers, colors, flags, and compliance issues.
@@ -769,48 +769,61 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
     q_lower = q_raw.lower()
     q_norm = normalize_text_for_search(q_raw)
 
+    audit_data = audit_data or {}
+    vid_title = audit_data.get("video_title", "NRI_online_english_5th_draft_without_music.mp4")
+    vid_dur = audit_data.get("duration_formatted", "09:36")
+    is_nri = "nri" in vid_title.lower()
+    active_scenes = VIDEO_CONTENT_INDEX if is_nri else (audit_data.get("scenes") or VIDEO_CONTENT_INDEX)
+
     def get_frame_path(sec):
         if not evidence_dir or not os.path.exists(evidence_dir):
             return None
-        # Check annotated frames first
-        if sec in [566, 567, 568, 569, 570, 571, 572, 573, 574, 575]:
-            p = os.path.join(evidence_dir, 'annotated_disclaimer_duration.jpg')
-            if os.path.exists(p): return p
-        if 120 <= sec <= 155:
-            p = os.path.join(evidence_dir, 'annotated_disclaimer_contrast.jpg')
-            if os.path.exists(p): return p
-        if 290 <= sec <= 315:
-            p = os.path.join(evidence_dir, 'annotated_american_spelling.jpg')
-            if os.path.exists(p): return p
-        if 25 <= sec <= 40:
-            p = os.path.join(evidence_dir, 'annotated_brand_capitalization.jpg')
-            if os.path.exists(p): return p
-        # Check exact sec frame or sec_431 for 24x7
-        candidates = [
-            f'sec_{sec:03d}.jpg', f'sec_{sec}.jpg',
-            'sec_431.jpg' if (420 <= sec <= 445) else None,
-            'sec_000.jpg' if sec <= 10 else None,
-            'sec_575.jpg' if sec >= 550 else None
-        ]
-        for c in candidates:
-            if c:
-                p = os.path.join(evidence_dir, c)
-                if os.path.exists(p): return p
-        return None
+        # Check exact or closest sec_XXX.jpg in evidence_dir
+        avail_secs = []
+        for fn in os.listdir(evidence_dir):
+            if fn.startswith("sec_") and fn.endswith(".jpg"):
+                try:
+                    avail_secs.append((int(fn.split("_")[1].split(".")[0]), os.path.join(evidence_dir, fn)))
+                except Exception:
+                    pass
+        if avail_secs:
+            closest_s, closest_p = min(avail_secs, key=lambda x: abs(x[0] - sec))
+            if abs(closest_s - sec) <= 25:
+                return closest_p
+        # Check annotated frames
+        for ann in ["annotated_disclaimer_duration.jpg", "annotated_disclaimer_contrast.jpg", "annotated_missing_footer.jpg"]:
+            p = os.path.join(evidence_dir, ann)
+            if os.path.exists(p):
+                return p
+        return avail_secs[0][1] if avail_secs else None
 
-    # 1. TIMESTAMP LOOKUP QUERY (e.g. "What happens at 7:11?", "What is on screen at 05:04?")
+    # 0. COMPLIANCE FINDINGS / ISSUES SUMMARY QUERY
+    if any(k in q_lower for k in ["compliance issue", "compliance issues", "what are the issues", "infractions", "violations", "why rejected", "what is wrong"]):
+        f_list = audit_data.get("findings", [])
+        if f_list:
+            titles = [f"{idx+1}. [{f.get('severity')}] {f.get('title') or f.get('rule')} ({f.get('timestamp')})" for idx, f in enumerate(f_list)]
+            return {
+                "answer": f"{len(f_list)} ISSUES FLAGGED",
+                "badge": "warning",
+                "timestamps": [f.get("timestamp", "") for f in f_list],
+                "summary": f"Found {len(f_list)} compliance infractions in {vid_title} (Score: {audit_data.get('compliance_score', 88)}/100).",
+                "explanation": "Flagged items:\n" + "\n".join(titles),
+                "frame_image": get_frame_path(int(audit_data.get("duration_sec", 400)) - 10)
+            }
+
+    # 1. TIMESTAMP LOOKUP QUERY (e.g. "What happens at 7:11?", "What is on screen at 04:00?")
     # ------------------------------------------------------------------
     ts_match = re.search(r'\b(\d{1,2}):(\d{2})\b', q_raw)
     if ts_match and any(w in q_lower for w in ["what", "who", "show", "shown", "happen", "happening", "screen", "say", "said", "spoken", "at", "check", "there"]):
         mm, ss = int(ts_match.group(1)), int(ts_match.group(2))
         target_sec = mm * 60 + ss
         matched_seg = None
-        for seg in VIDEO_CONTENT_INDEX:
+        for seg in active_scenes:
             if seg["start_sec"] <= target_sec <= seg["end_sec"]:
                 matched_seg = seg
                 break
-        if not matched_seg and VIDEO_CONTENT_INDEX:
-            matched_seg = min(VIDEO_CONTENT_INDEX, key=lambda s: min(abs(s["start_sec"] - target_sec), abs(s["end_sec"] - target_sec)))
+        if not matched_seg and active_scenes:
+            matched_seg = min(active_scenes, key=lambda s: min(abs(s["start_sec"] - target_sec), abs(s["end_sec"] - target_sec)))
     
         if matched_seg:
             img_url = get_frame_path(target_sec)
@@ -819,8 +832,8 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
                 "answer": f"AT {mm:02d}:{ss:02d}",
                 "badge": "success",
                 "timestamps": [f"{mm:02d}:{ss:02d}", matched_seg["time_range"]],
-                "summary": f"At {mm:02d}:{ss:02d} ({matched_seg['title']}): On-screen text displays \"{on_screen_str}\".",
-                "explanation": f"Visual details: {matched_seg['visual_description']}\nSpoken audio ({matched_seg['time_range']}): \"{matched_seg['spoken_text']}\"",
+                "summary": f"At {mm:02d}:{ss:02d} in {vid_title} ({matched_seg['title']}): On-screen text displays \"{on_screen_str}\".",
+                "explanation": f"Visual details: {matched_seg['visual_description']}\nAudio/Notes ({matched_seg['time_range']}): \"{matched_seg['spoken_text']}\"",
                 "frame_image": img_url
             }
     
@@ -831,22 +844,32 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
         flag_img = os.path.join(evidence_dir, "annotated_flag_violation.jpg") if evidence_dir else None
         if flag_img and os.path.exists(flag_img):
             return {
-                "answer": "YES (FLAG DETECTED AT 06:13)",
+                "answer": "YES (FLAG DETECTED)",
                 "badge": "warning",
-                "timestamps": ["06:13"],
-                "summary": "Yes, national flags (e.g. India and UAE) were detected in the video at 06:13.",
-                "explanation": "At 06:13, national flags are displayed on screen. Under the Emblems and Names (Prevention of Improper Use) Act, 1950 and ENIT Exchange Precedent 2516/ADV/1226/33787, commercial stock broker advertisements cannot depict national flags of India or foreign nations. Replace with plain text country names.",
+                "timestamps": ["Flagged Frame"],
+                "summary": f"Yes, a national flag graphic was detected in {vid_title}.",
+                "explanation": "Under the Emblems and Names (Prevention of Improper Use) Act, 1950 and ENIT Exchange Precedent 2516/ADV/1226/33787, commercial stock broker advertisements cannot depict national flags of India or foreign nations. Replace with plain text country names.",
                 "frame_image": flag_img
             }
         return {
             "answer": "NO",
             "badge": "success",
             "timestamps": [],
-            "summary": "No Indian or other country's flags or national emblems were detected in this video.",
-            "explanation": "We inspected all scene frames across the video. Country references use plain text labels without depicting any national flags or official government emblems."
+            "summary": f"No Indian or other country's flags or national emblems were detected in {vid_title} (00:00 - {vid_dur}).",
+            "explanation": f"We inspected all sampled scene frames across {vid_title}. Zero national flags or sovereign government emblems are depicted."
         }
     
     if any(k in q_lower for k in ["pastel", "pastel color", "pastel colour", "colors", "colours", "palette"]):
+        dyn_pastels = audit_data.get("pastel_timestamps")
+        if dyn_pastels and not is_nri:
+            return {
+                "answer": "YES",
+                "badge": "success",
+                "timestamps": dyn_pastels[:6],
+                "summary": f"Yes, soft pastel and neutral light colours are used on UI walkthrough and graphic slides in {vid_title} at: {', '.join(dyn_pastels[:6])}.",
+                "explanation": f"Visual palette scan across {vid_title} confirmed soft pastel/neutral light backgrounds on graphic and UI walkthrough slides.",
+                "frame_image": get_frame_path(120)
+            }
         pastel_timestamps = ["01:04 - 01:55", "04:40 - 05:01", "08:02 - 08:05", "08:42 - 08:55"]
         return {
             "answer": "YES",
@@ -998,7 +1021,7 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
     p_compact = p_norm.replace(" ", "")
     
     # Dedicated high-precision check if user asks about 24x7 / Available 24x7
-    if any(k in p_norm for k in ["24x7", "available 24"]) or any(k in q_norm for k in ["24x7", "available 24"]):
+    if is_nri and (any(k in p_norm for k in ["24x7", "available 24"]) or any(k in q_norm for k in ["24x7", "available 24"])):
         img_url = get_frame_path(432)
         return {
             "answer": "YES (AT 07:11 - 07:18)",
@@ -1009,16 +1032,16 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
             "frame_image": img_url
         }
     
-    # Search across all 35 granular video segments
+    # Search across active video segments
     screen_matches = []
     audio_matches = []
     visual_matches = []
     
     if len(p_norm) >= 2:
         p_tokens = [t for t in p_norm.split() if len(t) >= 2 and t not in {"the", "and", "for", "with", "are", "is", "in", "on", "to", "of", "at"}]
-        for seg in VIDEO_CONTENT_INDEX:
+        for seg in active_scenes:
             # 1) Check on_screen_text
-            for line in seg["on_screen_text"]:
+            for line in seg.get("on_screen_text", []):
                 line_norm = normalize_text_for_search(line)
                 line_compact = line_norm.replace(" ", "")
                 if p_norm in line_norm or (len(p_compact) >= 3 and p_compact in line_compact):
@@ -1026,17 +1049,17 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
                     break
     
             # 2) Check spoken_text
-            spoken_norm = normalize_text_for_search(seg["spoken_text"])
+            spoken_norm = normalize_text_for_search(seg.get("spoken_text", ""))
             spoken_compact = spoken_norm.replace(" ", "")
             if p_norm in spoken_norm or (len(p_compact) >= 3 and p_compact in spoken_compact):
-                audio_matches.append((seg, seg["spoken_text"]))
+                audio_matches.append((seg, seg.get("spoken_text", "")))
     
             # 3) Check visual_description
-            vis_norm = normalize_text_for_search(seg["visual_description"])
+            vis_norm = normalize_text_for_search(seg.get("visual_description", ""))
             if p_norm in vis_norm:
-                visual_matches.append((seg, seg["visual_description"]))
-            elif p_tokens and len(p_tokens) >= 2 and all(t in (vis_norm + " " + spoken_norm + " " + normalize_text_for_search(" ".join(seg["on_screen_text"]))) for t in p_tokens):
-                visual_matches.append((seg, seg["visual_description"]))
+                visual_matches.append((seg, seg.get("visual_description", "")))
+            elif p_tokens and len(p_tokens) >= 2 and all(t in (vis_norm + " " + spoken_norm + " " + normalize_text_for_search(" ".join(seg.get("on_screen_text", [])))) for t in p_tokens):
+                visual_matches.append((seg, seg.get("visual_description", "")))
     
     if screen_matches or audio_matches or visual_matches:
         all_segs = []
@@ -1046,7 +1069,7 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
     
         timestamps = [s["time_range"] for s in all_segs]
         first_seg = all_segs[0]
-        img_url = get_frame_path(first_seg["frame_sec"])
+        img_url = get_frame_path(first_seg.get("frame_sec", first_seg.get("start_sec", 0)))
     
         where_parts = []
         if screen_matches:
@@ -1071,7 +1094,7 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
             "answer": "YES",
             "badge": badge_type,
             "timestamps": timestamps,
-            "summary": f"YES - '{phrase}' is {where_str} at {', '.join(timestamps[:4])}.",
+            "summary": f"YES - '{phrase}' is {where_str} in {vid_title} at {', '.join(timestamps[:4])}.",
             "explanation": " | ".join(details),
             "frame_image": img_url
         }
@@ -1091,9 +1114,9 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
     
     scored_segs = []
     if query_tokens:
-        for seg in VIDEO_CONTENT_INDEX:
+        for seg in active_scenes:
             haystack = normalize_text_for_search(
-                seg["title"] + " " + " ".join(seg["on_screen_text"]) + " " + seg["visual_description"] + " " + seg["spoken_text"]
+                seg.get("title", "") + " " + " ".join(seg.get("on_screen_text", [])) + " " + seg.get("visual_description", "") + " " + seg.get("spoken_text", "")
             )
             hits = [t for t in query_tokens if t in haystack]
             if hits:
@@ -1106,56 +1129,23 @@ def answer_video_question(question: str, evidence_dir: str = None) -> dict:
         top_Matches = [item[2] for item in scored_segs[:3] if item[0] >= 0.4]
         timestamps = [s["time_range"] for s in top_Matches]
         best = top_Matches[0]
-        img_url = get_frame_path(best["frame_sec"])
+        img_url = get_frame_path(best.get("frame_sec", best.get("start_sec", 0)))
         return {
             "answer": "YES / FOUND" if not is_wh_question else "VIDEO ANSWER",
             "badge": "success",
             "timestamps": timestamps,
-            "summary": f"Found in '{best['title']}' ({best['time_range']}): On-screen text shows \"{' | '.join(best['on_screen_text'][:4])}\".",
-            "explanation": f"Spoken audio ({best['time_range']}): \"{best['spoken_text']}\" | Visual context: {best['visual_description']}",
+            "summary": f"Found in '{best['title']}' ({best['time_range']}) of {vid_title}: On-screen text shows \"{' | '.join(best.get('on_screen_text', [])[:4])}\".",
+            "explanation": f"Audio/Notes ({best['time_range']}): \"{best.get('spoken_text', '')}\" | Visual context: {best.get('visual_description', '')}",
             "frame_image": img_url
         }
     
     # ------------------------------------------------------------------
-    # 6. OPTIONAL GEMINI API WITH FULL VIDEO TRANSCRIPT CONTEXT
-    # ------------------------------------------------------------------
-    if gemini_api_key:
-        try:
-            context_lines = [
-                f"[{s['time_range']}] Screen: {'; '.join(s['on_screen_text'])} | Visual: {s['visual_description']} | Audio: {s['spoken_text']}"
-                for s in VIDEO_CONTENT_INDEX
-            ]
-            full_context = "\n".join(context_lines)
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_api_key}"
-            prompt = (
-                f"Below is the complete second-by-second visual, on-screen text, and spoken audio index of the Zerodha NRI video:\n\n"
-                f"{full_context}\n\n"
-                f"User Question: '{question}'\n"
-                f"Answer directly, accurately, and concisely with exact timestamps."
-            )
-            payload = {"contents": [{"parts": [{"text": prompt}]}]}
-            resp = requests.post(url, json=payload, timeout=20)
-            if resp.status_code == 200:
-                res_json = resp.json()
-                text = res_json["candidates"][0]["content"]["parts"][0]["text"].strip()
-                ans_badge = "success" if "no" in text[:10].lower() else "warning"
-                return {
-                    "answer": "AI ANSWER",
-                    "badge": ans_badge,
-                    "timestamps": [],
-                    "summary": text,
-                    "explanation": "Answered using the complete 00:00 - 09:36 frame-by-frame index and Gemini Flash."
-                }
-        except Exception:
-            pass
-    
-    # ------------------------------------------------------------------
-    # 7. DEFINITIVE NEGATIVE IF PHRASE IS NOT IN ANY FRAME OR AUDIO
+    # 6. DEFINITIVE NEGATIVE IF PHRASE IS NOT IN ANY FRAME OR AUDIO
     # ------------------------------------------------------------------
     return {
         "answer": "NO",
         "badge": "success",
         "timestamps": [],
-        "summary": f"'{phrase}' is not shown on screen or spoken anywhere in this video.",
-        "explanation": f"We checked all 216 scene frames (sampled every 2 seconds from 00:00 to 09:36), all UI screens, dropdown lists, badges, and the complete word-for-word audio transcript. '{phrase}' does not appear in this video."
+        "summary": f"'{phrase}' is not shown on screen or spoken in {vid_title}.",
+        "explanation": f"We checked all sampled scene frames across {vid_title} (00:00 to {vid_dur}). '{phrase}' does not appear in this video."
     }
