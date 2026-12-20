@@ -1,0 +1,186 @@
+{
+  "version": "2.0.0",
+  "last_updated": "December 2026",
+  "nse_circular_55482_rules": [
+    {
+      "id": "NSE-RULE-4.2",
+      "title": "17-Word Spoken Warning Purity (Zero Extra Sentences)",
+      "clause": "NSE Circular NSE/COMP/55482, Clause 4.2",
+      "severity": "Critical",
+      "description": "The spoken voiceover at the end of the video must recite ONLY the exact 17-word standard warning: 'Investments in securities market are subject to market risks, read all the related documents carefully before investing.' Appending any extra sentence (such as 'Brokerage will not exceed SEBI prescribed limits') in spoken audio is strictly prohibited.",
+      "editor_action": "Cut or mute the spoken voiceover immediately after the word 'investing.' Delete 'Brokerage will not exceed SEBI prescribed limits' from the audio track."
+    },
+    {
+      "id": "NSE-RULE-4.3",
+      "title": "17-Word On-Screen Disclaimer Duration (>= 5 Seconds Static)",
+      "clause": "NSE Circular NSE/COMP/55482, Clause 4.3 & NSE FAQ",
+      "severity": "Critical",
+      "description": "The complete 17-word standard warning must remain statically legible on screen for at least 5 continuous seconds. Slow typewriter animations that leave the full sentence visible for less than 5 seconds before cutting to the end-screen violate exchange rules.",
+      "editor_action": "Remove the typewriter text animation (or finish it within 0.5s) and hold the complete 17-word disclaimer card static on screen for at least 5 full seconds."
+    },
+    {
+      "id": "NSE-RULE-3.1",
+      "title": "Mandatory Broker Registration Details Persistence",
+      "clause": "NSE Circular NSE/COMP/55482, Clause 3.1 & Zerodha Rule ZO-RULE-05",
+      "severity": "Major",
+      "description": "Registered broker name (Zerodha Broking Ltd.), SEBI Registration number (INZ000031633), DP registration (IN-DP-431-2019), and registered office address must be clearly legible and persist across standard lower-third footers.",
+      "editor_action": "Keep the Zerodha Broking Ltd. and SEBI Registration number (INZ000031633) line visible in the footer bar across presentation slides."
+    },
+    {
+      "id": "NSE-RULE-2.1",
+      "title": "Ban on Superlatives, Return Guarantees & Risk-Free Claims",
+      "clause": "NSE Circular NSE/COMP/55482, Clause 2.1",
+      "severity": "Critical",
+      "description": "Zero tolerance for words or claims implying assured returns, safety, or superiority such as 'safest', 'guaranteed', 'risk-free', 'best platform', 'unmatched returns', or '100% safe'.",
+      "editor_action": "Delete the superlative or guarantee claim from both on-screen text and spoken voiceover."
+    },
+    {
+      "id": "NSE-RULE-2.3",
+      "title": "Ban on Official Government Logos, State Crests & Ashoka Emblem",
+      "clause": "NSE Circular NSE/COMP/55482, Clause 2.3 & State Emblem of India Act",
+      "severity": "Critical",
+      "description": "Zero tolerance for displaying photographs of government/regulatory buildings (RBI, SEBI), the State Emblem of India (Ashoka Lion Capital crest), or official government crests on illustrated cards or graphics.",
+      "editor_action": "Remove or blur the Ashoka Emblem, state crest, or government building photograph and replace with a neutral minimalist flat icon."
+    },
+    {
+      "id": "NSE-RULE-3.4",
+      "title": "Mandatory Securities Example Disclaimer",
+      "clause": "NSE Circular NSE/COMP/55482, Clause 3.4",
+      "severity": "Major",
+      "description": "Whenever any security, portfolio, or trading interface is shown, the disclaimer 'The securities are quoted as an example and not as a recommendation.' must appear clearly on screen with high contrast.",
+      "editor_action": "Display 'The securities are quoted as an example and not as a recommendation.' clearly at the bottom of the screen with at least 4.5:1 contrast."
+    }
+  ],
+  "zerodha_storyboarding_rules": [
+    {
+      "id": "ZO-RULE-01",
+      "title": "British English Spelling Standard",
+      "clause": "Zerodha Style Guide Rule ZO-RULE-01",
+      "severity": "Major",
+      "description": "All on-screen text, lower-thirds, and slide graphics must strictly use British English spellings (e.g., 'colour', 'analyse', 'centre', 'programme', 'authorise', 'notarisation', 'cancelled cheque', 'organisation').",
+      "editor_action": "Replace American English spellings (-ize, -ization, -or, -er) with British English (-ise, -isation, -our, -re)."
+    },
+    {
+      "id": "ZO-RULE-02",
+      "title": "Sentence Case, Brand Capitalisation & Official Acronyms",
+      "clause": "Zerodha Style Guide Rule ZO-RULE-02",
+      "severity": "Minor",
+      "description": "All on-screen headings, cards, and bullets must use Sentence case (only the first word and proper nouns capitalised), EXCEPT approved acronyms which must be all-caps (NSE, BSE, SEBI, ETF, MTF, GTT, KYC, eKYC, FATCA, PAN, UPI, JPEG, PNG, JPG, PDF). Proper nouns like 'Zerodha', 'Aadhaar', 'Kite', 'Coin', 'Console', 'Varsity', and 'Digio' must always have their initial letter capitalised.",
+      "editor_action": "Convert Title Case headings to Sentence case, capitalise proper nouns ('Zerodha', 'Aadhaar', 'Digio'), and format acronyms in all-caps ('eKYC', 'FATCA', 'JPG')."
+    },
+    {
+      "id": "ZO-RULE-03",
+      "title": "WCAG 4.5:1 Minimum Text & Disclaimer Contrast Ratio",
+      "clause": "Zerodha Accessibility Standard ZO-RULE-03 & ZO-RULE-06",
+      "severity": "Major",
+      "description": "All on-screen text, pastel card labels, and bottom-left disclaimers must maintain a minimum 4.5:1 luminance contrast ratio against their background and must never be clipped or overlapped by device bezels.",
+      "editor_action": "Darken light-grey text on white backgrounds to #222222 (or use #FFFFFF on dark pills) and ensure device frames do not overlap disclaimer text."
+    },
+    {
+      "id": "ZO-RULE-04",
+      "title": "Neutral Pastel Colors (No Red-vs-Green Bias)",
+      "clause": "Zerodha Visual Standard ZO-RULE-04",
+      "severity": "Major",
+      "description": "When comparing exchanges (NSE vs BSE), account types (NRE vs NRO), or investment choices, never color one option green (positive bias) and the other red (negative bias). Always use neutral pastel tones.",
+      "editor_action": "Replace red/green comparative colors with neutral pastel blue, cream, or grey."
+    },
+    {
+      "id": "ZO-RULE-07",
+      "title": "Use Fake Company Names (ABC Limited / XYZ Limited)",
+      "clause": "Zerodha Storyboarding Standard ZO-RULE-07",
+      "severity": "Critical",
+      "description": "Never use real listed company names or tickers (e.g., RELIANCE, HDFCBANK, TCS, INFY) in educational examples unless explaining a verified historical corporate action. Use 'ABC Limited' or 'XYZ Limited'.",
+      "editor_action": "Replace real company names/tickers on screen with 'ABC Limited' or 'XYZ Limited'."
+    },
+    {
+      "id": "ZO-RULE-08",
+      "title": "Visual Engagement & Talking-Head Pacing (<= 20 Seconds)",
+      "clause": "Zerodha Storyboarding Standard ZO-RULE-08",
+      "severity": "Minor",
+      "description": "Static talking-head studio segments must not exceed 20 continuous seconds without visual support, B-roll, side-panel bullet callouts, or graphic slides.",
+      "editor_action": "Insert summary bullet cards, B-roll, or graphic overlays so no static talking-head segment exceeds 20 continuous seconds."
+    },
+    {
+      "id": "ZO-RULE-09",
+      "title": "Adaptive Zerodha Logo & Clean Placement",
+      "clause": "Zerodha Brand Standard ZO-RULE-09",
+      "severity": "Major",
+      "description": "The top-left Zerodha logo must be pure White on dark studio backgrounds and Zerodha Blue (#387ED1) on light graphic backgrounds. Never display duplicate side-by-side Zerodha logos or allow tablet/browser frames to slice through the top-left logo.",
+      "editor_action": "Hide the outer top-left Zerodha watermark during full-bleed UI walkthroughs that already display the Zerodha header logo, and fix any bezel overlap."
+    }
+  ],
+  "enit_rejection_precedents": [
+    {
+      "id": "ENIT-PREC-01",
+      "ref_no": "2516/ADV/1226/33787",
+      "video_name": "NRI Account Opening",
+      "title": "National Flags & Sovereign Emblems Strictly Prohibited",
+      "rejection_notice": "At 6:13, the National Flags of India and UAE are displayed. Please remove them, as they cannot be used in advertisements.",
+      "regulatory_basis": "Emblems and Names (Prevention of Improper Use) Act, 1950 & ENIT Exchange Ad Code",
+      "severity": "Critical",
+      "triggers": ["flag", "tricolor", "indian flag", "uae flag", "country flag", "national flag"],
+      "audit_mandate": "Never display the National Flag of India (Tricolor) or national flags of any foreign nation (UAE, USA, UK, Canada, Singapore) in dropdowns, maps, or cards. Use plain text country names or ISO 3-letter codes.",
+      "editor_action": "Remove the national flag graphic completely and replace with plain text country names (e.g., 'India', 'UAE')."
+    },
+    {
+      "id": "ENIT-PREC-02",
+      "ref_no": "ENIT-MCP-2026",
+      "video_name": "MCP / AI Integration Video",
+      "title": "Mandatory Disclaimer for AI & Automated Condition Tools",
+      "rejection_notice": "Kindly insert the following disclaimer - AI does not generate/ create orders, or analyse any condition, executes trades. AI does not give any recommendation related to any stock, contract, quantity",
+      "regulatory_basis": "SEBI & Exchange Guidelines on AI, Algorithmic, and Automated Trading Tools",
+      "severity": "Critical",
+      "triggers": ["ai", "artificial intelligence", "mcp", "model context protocol", "claude", "chatgpt", "copilot", "automated condition"],
+      "audit_mandate": "Any video demonstrating or mentioning AI, MCP, or automated condition helpers must display the exact 26-word AI disclaimer on screen for >= 5 seconds.",
+      "editor_action": "Insert on-screen disclaimer: 'AI does not generate/ create orders, or analyse any condition, executes trades. AI does not give any recommendation related to any stock, contract, quantity'"
+    },
+    {
+      "id": "ENIT-PREC-03",
+      "ref_no": "2516/ADV/1226/33699",
+      "video_name": "Should You Use MTF",
+      "title": "Mandatory SEBI Circular Disclaimer for Margin Trading Facility (MTF)",
+      "rejection_notice": "Please include the following disclaimer in the video, 'Margin Trading Facility is offered as subject to the provisions of SEBI Circular CIR/MRD/DP/54/2017 dated June 13, 2017, and the terms and conditions mentioned in rights and obligations statement issued by (Member Name)'",
+      "regulatory_basis": "SEBI Circular CIR/MRD/DP/54/2017 dated June 13, 2017",
+      "severity": "Critical",
+      "triggers": ["mtf", "margin trading", "margin trading facility", "leverage"],
+      "audit_mandate": "Any video explaining or mentioning MTF must display the statutory SEBI Circular CIR/MRD/DP/54/2017 disclaimer naming Zerodha Broking Ltd.",
+      "editor_action": "Insert on-screen disclaimer: 'Margin Trading Facility is offered as subject to the provisions of SEBI Circular CIR/MRD/DP/54/2017 dated June 13, 2017, and the terms and conditions mentioned in rights and obligations statement issued by Zerodha Broking Ltd.'"
+    },
+    {
+      "id": "ENIT-PREC-04",
+      "ref_no": "2516/ADV/1226/33562",
+      "video_name": "Minor Account Opening",
+      "title": "Secondary Artists & Non-Presenter Undertakings (Faces / Voices)",
+      "rejection_notice": "1. Kindly provide details of other artists (Male and Female) displayed in the video if in the video anybody is speaking other than presenter the artist undertaking must be provided",
+      "regulatory_basis": "ENIT Exchange Code of Advertisement Submission Requirements for Artist Identity & Consent",
+      "severity": "Critical",
+      "triggers": ["minor", "other artist", "varsity", "youtube thumbnail", "secondary speaker", "co-presenter", "actor"],
+      "audit_mandate": "Identify all human faces (including other male/female presenters shown on screen recordings or YouTube thumbnails, such as Varsity Hindi at 06:15) and any secondary speaking voices. Either blur secondary faces or submit signed Artist Undertakings for every person displayed/speaking.",
+      "editor_action": "Blur/replace the secondary Male and Female presenter faces shown on screen (e.g., Varsity YouTube thumbnails at 06:15), OR attach signed Artist Undertakings for each displayed artist when filing on ENIT."
+    },
+    {
+      "id": "ENIT-PREC-05",
+      "ref_no": "2516/ADV/1226/33585",
+      "video_name": "November Updates",
+      "title": "Absolute Prohibition on Backtesting & Historical Simulations",
+      "rejection_notice": "Backtesting is not allowed. kindly refrain from the advertisement.",
+      "regulatory_basis": "SEBI & Exchange Ban on Backtesting and Hypothetical Past Performance in Broker Advertisements",
+      "severity": "Critical",
+      "triggers": ["backtest", "backtesting", "historical simulation", "simulated returns", "tested on past data", "strategy tester"],
+      "audit_mandate": "Zero tolerance for backtesting in on-screen text, UI recordings, or spoken audio. Any backtesting segment must be completely removed.",
+      "editor_action": "Delete the entire backtesting segment and remove all visual or spoken references to backtesting."
+    },
+    {
+      "id": "ENIT-PREC-06",
+      "ref_no": "2516/ADV/1126/33286",
+      "video_name": "Charges at Zerodha",
+      "title": "Absolute Prohibition on Competitor Brokerage Comparisons & Industry Superlatives",
+      "rejection_notice": "1. From 1.00 min to 1.14 mins - Comparison with other broking services is not allowed. hence, do not compare brokerage cost with other broking services. 2. At 1.44 mins - kindly remove 'These are also one of the lowest across the industry' - comparison with other broking services not allowed. 3. From 3.35 mins to 3.42 mins - comparison with other broking services is not allowed. 4. From 4.01 mins to 4.26 mins - Comparison with other broking services not allowed.",
+      "regulatory_basis": "NSE Circular 55482 Clauses 2.1 & 2.2 (Comparative Advertising & Superlatives)",
+      "severity": "Critical",
+      "triggers": ["lowest across the industry", "other broking services", "other brokers", "traditional brokers", "cheaper than", "unbeatable pricing", "compare brokerage", "industry-leading"],
+      "audit_mandate": "Never compare Zerodha's brokerage, AMC, or DP charges with other brokers, and never claim charges are 'one of the lowest across the industry'. State Zerodha's standalone factual charges only.",
+      "editor_action": "Remove all visual and spoken comparisons with other broking services and delete comparative claims like 'one of the lowest across the industry'."
+    }
+  ]
+}
