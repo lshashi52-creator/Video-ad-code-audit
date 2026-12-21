@@ -156,18 +156,40 @@ with st.container():
     col_input, col_btn = st.columns([4, 1.2])
     with col_input:
         default_url = st.session_state.audit_data.get(
+            "portal_url"
+        ) or st.session_state.audit_data.get(
             "drive_source",
             "https://drive.google.com/drive/folders/1MAhsCgSYEQeWpCIrC0jeDK3EBNeEUmV1"
         )
         drive_url = st.text_input(
-            "Google Drive Video or Folder URL",
+            "Google Drive or Video Review Web App URL",
             value=default_url,
-            help="Paste any Google Drive folder or file sharing link for an .mp4 or .mov draft video.",
+            help="Paste any Google Drive folder/file sharing link, or a Zerodha Video Review Web App link (e.g., https://script.google.com/.../exec?group=kite-features).",
         )
     with col_btn:
         st.write("")
         st.write("")
         run_audit_clicked = st.button("Run Video Audit", use_container_width=True)
+
+    is_portal_link = audit_engine.is_google_apps_script_url(drive_url)
+    selected_video_id = None
+
+    if is_portal_link:
+        portal_videos, portal_group, portal_dep_id = audit_engine.fetch_gas_review_videos(drive_url)
+        if portal_videos:
+            video_options = {
+                f"{v.get('title', 'Video')} ({v.get('version', 'v1')})": v.get("id")
+                for v in portal_videos
+            }
+            selected_label = st.selectbox(
+                f"🎬 Review Portal Group: '{portal_group}' ({len(portal_videos)} drafts available)",
+                options=list(video_options.keys()),
+                help="Select which draft or cut from the review group you want to audit."
+            )
+            selected_video_id = video_options.get(selected_label)
+            st.caption(f"Connected to Google Apps Script Review Portal (`group: {portal_group}`). Select a draft above to audit.")
+        else:
+            st.warning(f"Could not load drafts from Review Web App: {drive_url}")
 
     col_sub1, col_sub2, col_sub3 = st.columns([1.6, 1.6, 3.2])
     with col_sub1:
@@ -200,7 +222,7 @@ if run_audit_clicked:
     try:
         with st.spinner("Running 18-point OCR, audio transcription, visual contrast, and ENIT rules evaluation..."):
             report = audit_engine.run_compliance_audit(
-                drive_url, run_dir, progress_cb=update_streamlit_progress
+                drive_url, run_dir, progress_cb=update_streamlit_progress, selected_video_id=selected_video_id
             )
         st.session_state.audit_data = report
         st.session_state.evidence_dir = report.get("evidence_dir", os.path.join(run_dir, "evidence"))
@@ -277,8 +299,23 @@ with tab_summary:
     with meta_col2:
         status_cls = "status-fail" if "REVISION" in verdict or "FAIL" in verdict else "status-pass"
         st.markdown(f"**Audit Status:** <span class='{status_cls}'>{verdict}</span>", unsafe_allow_html=True)
-        st.markdown(f"**Source Link:** [Open in Google Drive]({data.get('drive_source', '#')})")
+        if data.get("is_portal") or data.get("portal_url"):
+            st.markdown(f"**Review Portal Group:** `{data.get('portal_group', 'default')}`")
+            st.markdown(f"**Review Portal Link:** [Open in Zerodha Review Web App]({data.get('portal_url', '#')})")
+        else:
+            st.markdown(f"**Source Link:** [Open in Google Drive]({data.get('drive_source', '#')})")
         st.markdown(f"**Audit Date:** {data.get('audit_date', 'December 2026')}")
+
+    if data.get("portal_comments"):
+        st.markdown("---")
+        comments = data.get("portal_comments", [])
+        st.subheader(f"💬 Editorial Review Comments from Zerodha Review Web App ({len(comments)})")
+        st.caption(f"Draft: **{data.get('portal_video_title', '')} ({data.get('portal_version', '')})** in Group `{data.get('portal_group', '')}`")
+        for c in comments:
+            status_str = c.get("status", "open").upper()
+            status_icon = "🟢" if status_str == "DONE" else "🟡"
+            with st.expander(f"{status_icon} Review by {c.get('name', 'Reviewer')} ({c.get('date', 'Recent')}) - Status: {status_str}", expanded=True):
+                st.markdown(f"> {c.get('text', '')}")
 
     st.markdown("---")
     st.subheader("Executive Compliance Matrix")

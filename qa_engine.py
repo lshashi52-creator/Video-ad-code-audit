@@ -1011,6 +1011,31 @@ def answer_video_question(question: str, evidence_dir: str = None, audit_data: d
         return None
 
     # ------------------------------------------------------------------
+    # 00. REVIEW PORTAL COMMENTS & EDITORIAL FEEDBACK QUERIES
+    # ------------------------------------------------------------------
+    if any(k in q_lower for k in ["comment", "feedback", "review", "reviewer", "himalay", "manjesh", "portal note", "editorial"]):
+        comments = audit_data.get("portal_comments", [])
+        if comments:
+            c_lines = [f"- **{c.get('name', 'Reviewer')}** ({c.get('date', '')}) [{c.get('status', 'open')}]: {c.get('text', '')}" for c in comments]
+            return {
+                "answer": f"{len(comments)} REVIEW COMMENTS FROM ZERODHA REVIEW PORTAL",
+                "badge": "info",
+                "timestamps": [c.get("date", "Portal") for c in comments[:3]],
+                "summary": f"Found {len(comments)} editorial review comments for {audit_data.get('portal_video_title', vid_title)} ({audit_data.get('portal_version', '')}) in Review Portal Group '{audit_data.get('portal_group', '')}'.",
+                "explanation": "\n".join(c_lines),
+                "frame_image": None
+            }
+        elif audit_data.get("is_portal"):
+            return {
+                "answer": "0 COMMENTS LOGGED",
+                "badge": "info",
+                "timestamps": ["Review Portal"],
+                "summary": f"No reviewer comments have been logged yet for {audit_data.get('portal_video_title', vid_title)} in Group '{audit_data.get('portal_group', '')}'.",
+                "explanation": "Draft is currently open for editorial review.",
+                "frame_image": None
+            }
+
+    # ------------------------------------------------------------------
     # 0A. ENIT EXCHANGE REJECTION PRECEDENTS & NSE RULEBOOK QUERIES
     # ------------------------------------------------------------------
     if any(k in q_lower for k in ["enit", "rejection", "rejected", "precedent", "mtf rule", "ai disclaimer", "backtesting", "broker comparison", "charges video", "other artists", "artist undertaking"]):

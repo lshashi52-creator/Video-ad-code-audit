@@ -143,6 +143,99 @@ def extract_drive_id(url: str):
     return None, None
 
 
+def is_google_apps_script_url(url: str) -> bool:
+    """Checks whether the URL points to a Google Apps Script Video Review Web App."""
+    if not url:
+        return False
+    return "script.google.com" in url and "/exec" in url
+
+
+def fetch_gas_review_videos(url: str):
+    """
+    Queries a Google Apps Script Video Review Portal Web App deployment
+    to discover all video drafts and reels under the specified or default group.
+    Returns (videos_list, group_name, deployment_id).
+    """
+    m_dep = re.search(r"/s/([a-zA-Z0-9_-]+)/exec", url)
+    if not m_dep:
+        return [], None, None
+    deployment_id = m_dep.group(1)
+
+    parsed = urllib.parse.urlparse(url)
+    qs = urllib.parse.parse_qs(parsed.query)
+    group = qs.get("group", [None])[0]
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "X-Same-Domain": "1"
+    }
+    if not group:
+        try:
+            page_resp = requests.get(url, headers={"User-Agent": headers["User-Agent"]}, timeout=15)
+            m_grp = re.search(r'GROUP\s*=\s*["\']([^"\']+)["\']', page_resp.text)
+            if m_grp:
+                group = m_grp.group(1)
+        except Exception:
+            pass
+
+    group = group or "default"
+
+    callback_url = f"https://script.google.com/macros/s/{deployment_id}/callback?nocache_id=1"
+    rpc_payload = json.dumps(["getVideos", json.dumps([group]), None, [0], None, None, None, 0])
+    post_data = "request=" + urllib.parse.quote(rpc_payload)
+
+    post_headers = {
+        "X-Same-Domain": "1",
+        "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
+        "User-Agent": headers["User-Agent"],
+        "Referer": url
+    }
+
+    try:
+        r = requests.post(callback_url, headers=post_headers, data=post_data, timeout=20)
+        text = r.text
+        if text.startswith(")]}'"):
+            text = text[4:].strip()
+        data = json.loads(text)
+        for item in data:
+            if isinstance(item, list) and len(item) == 2 and item[0] == "op.exec":
+                exec_res = item[1]
+                if isinstance(exec_res, list) and len(exec_res) == 2 and exec_res[0] == 0:
+                    videos = json.loads(exec_res[1])
+                    return videos, group, deployment_id
+    except Exception as e:
+        print("Error fetching GAS videos:", e)
+    return [], group, deployment_id
+
+
+def fetch_gas_comments(deployment_id: str, video_id: str) -> list:
+    """
+    Fetches editorial and reviewer comments for a specific video draft from the GAS review portal.
+    """
+    callback_url = f"https://script.google.com/macros/s/{deployment_id}/callback?nocache_id=2"
+    rpc_payload = json.dumps(["getComments", json.dumps([video_id]), None, [0], None, None, None, 0])
+    post_data = "request=" + urllib.parse.quote(rpc_payload)
+    post_headers = {
+        "X-Same-Domain": "1",
+        "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+    }
+    try:
+        r = requests.post(callback_url, headers=post_headers, data=post_data, timeout=20)
+        text = r.text
+        if text.startswith(")]}'"):
+            text = text[4:].strip()
+        data = json.loads(text)
+        for item in data:
+            if isinstance(item, list) and len(item) == 2 and item[0] == "op.exec":
+                exec_res = item[1]
+                if isinstance(exec_res, list) and len(exec_res) == 2 and exec_res[0] == 0:
+                    return json.loads(exec_res[1])
+    except Exception:
+        pass
+    return []
+
+
 def list_drive_folder_items(folder_id: str):
     """Inspects a public Google Drive folder without requiring OAuth keys."""
     url = f"https://drive.google.com/drive/folders/{folder_id}"
@@ -462,28 +555,74 @@ def annotate_frame(image_path: str, box: tuple, label: str, output_path: str):
         pass
 
 
-def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=None) -> dict:
+def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=None, selected_video_id: str = None) -> dict:
     """
     Executes a full 18-point multimodal (OCR + Audio + Visual + ENIT) compliance audit
-    on any Google Drive video or local video file.
+    on any Google Drive video, Zerodha Video Review Web App draft, or local video file.
     """
     os.makedirs(output_dir, exist_ok=True)
     evidence_dir = os.path.join(output_dir, "evidence")
     os.makedirs(evidence_dir, exist_ok=True)
 
     if progress_cb:
-        progress_cb(5, "Resolving Google Drive link...")
+        progress_cb(5, "Resolving video source link...")
 
     video_source = None
     video_name = None
+    portal_metadata = None
 
     if os.path.exists(drive_or_file_path):
         video_source = drive_or_file_path
         video_name = os.path.basename(video_source)
+    elif is_google_apps_script_url(drive_or_file_path):
+        if progress_cb:
+            progress_cb(8, "Connecting to Zerodha Video Review Portal RPC backend...")
+        gas_videos, gas_group, gas_dep_id = fetch_gas_review_videos(drive_or_file_path)
+        if not gas_videos:
+            raise ValueError(f"Could not retrieve video drafts from Review Portal URL: {drive_or_file_path}")
+
+        target_video = None
+        if selected_video_id:
+            for v in gas_videos:
+                if v.get("id") == selected_video_id:
+                    target_video = v
+                    break
+        if not target_video:
+            target_video = gas_videos[0]
+
+        if progress_cb:
+            progress_cb(12, f"Selected review draft: {target_video.get('title')} ({target_video.get('version', 'v1')}). Fetching comments...")
+
+        comments = fetch_gas_comments(gas_dep_id, target_video.get("id", "")) if gas_dep_id else []
+
+        portal_metadata = {
+            "portal_url": drive_or_file_path,
+            "portal_group": gas_group,
+            "portal_video_id": target_video.get("id"),
+            "portal_video_title": target_video.get("title"),
+            "portal_version": target_video.get("version"),
+            "portal_comments": comments,
+            "portal_videos": gas_videos,
+            "deployment_id": gas_dep_id
+        }
+
+        drive_video_url = target_video.get("url", "")
+        _, target_file_id = extract_drive_id(drive_video_url)
+        if not target_file_id:
+            raise ValueError(f"Video draft '{target_video.get('title')}' does not have a valid Google Drive URL: {drive_video_url}")
+
+        candidate_name = f"{target_video.get('title', 'Video')} - {target_video.get('version', 'v1')}.mp4"
+        if progress_cb:
+            progress_cb(18, f"Connecting to video stream for {candidate_name}...")
+
+        video_source, resolved_name = resolve_drive_stream_or_file(
+            target_file_id, candidate_name, progress_cb=progress_cb
+        )
+        video_name = candidate_name or resolved_name
     else:
         kind, drive_id = extract_drive_id(drive_or_file_path)
         if not drive_id:
-            raise ValueError("Could not extract a valid Google Drive file or folder ID from: " + drive_or_file_path)
+            raise ValueError("Could not extract a valid Google Drive file/folder ID or Review Web App URL from: " + drive_or_file_path)
 
         target_file_id = drive_id
         if kind == "folder":
@@ -706,8 +845,10 @@ def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=N
         elif full_disc_ts and end_screen_ts is None:
             end_screen_ts = t
 
-    if partial_disc_ts is not None or len(full_disc_ts) < 3:
-        ev_ts = partial_disc_ts or (full_disc_ts[0] if full_disc_ts else outro_ts_list[0])
+    has_any_disclaimer = (partial_disc_ts is not None) or bool(full_disc_ts)
+    if has_any_disclaimer and (partial_disc_ts is not None or len(full_disc_ts) < 3):
+        default_last_ts = list(extracted_frames.keys())[-1] if extracted_frames else 0
+        ev_ts = partial_disc_ts or (full_disc_ts[0] if full_disc_ts else (outro_ts_list[0] if outro_ts_list else default_last_ts))
         ev_frame = extracted_frames.get(ev_ts)
         ev_disc_name = "annotated_disclaimer_duration.jpg"
         if ev_frame:
@@ -717,8 +858,8 @@ def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=N
                 os.path.join(evidence_dir, ev_disc_name)
             )
         static_start = full_disc_ts[0] if full_disc_ts else (ev_ts + 4)
-        cut_ts = end_screen_ts or (int(duration_sec) - 4)
-        static_dur = max(2.5, float(cut_ts - static_start))
+        cut_ts = end_screen_ts or max(static_start + 1, int(duration_sec) - 4)
+        static_dur = max(1.0, float(cut_ts - static_start))
         findings.append({
             "id": "NSE-RULE-4.3-DUR",
             "section": "1.2",
@@ -740,10 +881,31 @@ def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=N
             "evidence_image": ev_disc_name
         })
         editor_checklist.append(
-            f"Outro Disclaimer Card ({ev_ts//60:02d}:{ev_ts%60:02d} - {cut_ts//60:02d}:{cut_ts%60:02d}): "
-            "Eliminate the typewriter text delay and hold all 17 words static on screen for at least 5 continuous seconds."
+            f"On-Screen Disclaimer Duration ({ev_ts//60:02d}:{ev_ts%60:02d} - {cut_ts//60:02d}:{cut_ts%60:02d}): "
+            "Hold the full, complete 17-word warning static on screen for at least 5 seconds without typewriter animation delay."
         )
-        score -= 12
+        score -= 15
+        nse_fails += 1
+    elif not has_any_disclaimer:
+        default_last_ts = list(extracted_frames.keys())[-1] if extracted_frames else int(duration_sec) - 2
+        findings.append({
+            "id": "NSE-RULE-4.1-MISSING",
+            "section": "1.2",
+            "rule": "Mandatory 17-Word Statutory Warning Missing in Outro (NSE Circular 55482 Clause 4.1)",
+            "clause": "NSE Circular 55482 Clause 4.1 (Mandatory Standard Warning)",
+            "timestamp": f"{max(0, int(duration_sec)-10)//60:02d}:{max(0, int(duration_sec)-10)%60:02d} - {int(duration_sec)//60:02d}:{int(duration_sec)%60:02d}",
+            "severity": "Critical",
+            "status": "FAIL",
+            "category": "NSE Regulatory (Circular 55482)",
+            "title": "Mandatory 17-Word Statutory Warning Missing in Outro",
+            "issue": "Visual & Audio Observed: The mandatory 17-word standard warning ('Investments in securities market are subject to market risks; read all the related documents carefully before investing.') was not detected in the final outro segment.",
+            "description": "Missing 17-word statutory disclaimer card and voiceover in the outro.",
+            "action_required": "Add a dedicated 5-second outro card displaying the exact 17-word statutory disclaimer in high contrast with verbatim voiceover.",
+            "action": "Add 5-second static outro card with 17-word disclaimer and verbatim audio voiceover.",
+            "evidence_image": None
+        })
+        editor_checklist.append("Outro Disclaimer: Add the mandatory 17-word statutory warning card and voiceover at the end of the video for at least 5 continuous seconds.")
+        score -= 20
         nse_fails += 1
 
     # -------------------------------------------------------------------------
@@ -1302,6 +1464,23 @@ def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=N
         md_content += f"{idx}. {chk}\n"
 
     md_path = os.path.join(output_dir, "Audit_Report.md")
+
+    if portal_metadata and portal_metadata.get("portal_comments"):
+        comments_list = portal_metadata["portal_comments"]
+        md_content += f"""\n---\n\n## 5. Zerodha Video Review Portal Feedback\n\n"""
+        md_content += f"- **Review Portal Group:** `{portal_metadata.get('portal_group')}`\n"
+        md_content += f"- **Selected Draft:** {portal_metadata.get('portal_video_title')} ({portal_metadata.get('portal_version', 'v1')})\n"
+        md_content += f"- **Review Portal URL:** [Review Portal Draft]({portal_metadata.get('portal_url')})\n"
+        md_content += f"- **Editorial Feedback Count:** {len(comments_list)}\n\n"
+        md_content += "| Reviewer | Date | Status | Review Comment / Editorial Note |\n"
+        md_content += "| :--- | :--- | :--- | :--- |\n"
+        for c in comments_list:
+            reviewer = c.get("name", "Reviewer")
+            c_date = c.get("date", "-")
+            status = c.get("status", "open")
+            text = c.get("text", "").replace("\n", " ").replace("|", "\\|")
+            md_content += f"| **{reviewer}** | {c_date} | `{status}` | {text} |\n"
+
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(md_content)
 
@@ -1342,6 +1521,20 @@ def run_compliance_audit(drive_or_file_path: str, output_dir: str, progress_cb=N
     }
 
     report_json_path = os.path.join(output_dir, "report.json")
+
+    if portal_metadata:
+        report_data.update({
+            "is_portal": True,
+            "portal_url": portal_metadata.get("portal_url"),
+            "portal_group": portal_metadata.get("portal_group"),
+            "portal_video_id": portal_metadata.get("portal_video_id"),
+            "portal_video_title": portal_metadata.get("portal_video_title"),
+            "portal_version": portal_metadata.get("portal_version"),
+            "portal_comments": portal_metadata.get("portal_comments", []),
+            "portal_videos": portal_metadata.get("portal_videos", []),
+            "deployment_id": portal_metadata.get("deployment_id")
+        })
+
     with open(report_json_path, "w", encoding="utf-8") as f:
         json.dump(report_data, f, indent=2)
 
